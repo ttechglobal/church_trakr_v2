@@ -10,15 +10,17 @@ import { useConfirm } from '@/components/ui/Confirm'
 import {
   User, Bell, ShieldAlert, Link2,
   Smartphone, CheckCircle, ChevronRight,
-  CreditCard,
+  CreditCard, Sparkles,
 } from 'lucide-react'
 
+const WrappedSettings = dynamic(() => import('./WrappedSettings'), { ssr: false })
 const NotificationSettings = dynamic(() => import('./NotificationSettings'), { ssr: false })
 
 // ── Tabs — templates and sender ID moved to Messaging Hub ─────────────────────
 const TABS = [
   { id: 'profile',       label: 'Profile',       Icon: User       },
   { id: 'church',        label: 'Church Link',   Icon: Link2      },
+  { id: 'wrapped',       label: 'Wrapped',       Icon: Sparkles   },
   { id: 'notifications', label: 'Notifications', Icon: Bell       },
   { id: 'account',       label: 'Account',       Icon: ShieldAlert },
 ]
@@ -190,6 +192,8 @@ export default function SettingsClient({ church: initialChurch, user }) {
 
       {/* ── CHURCH LINK TAB ── */}
       {tab === 'church' && <ChurchLinkTab />}
+
+      {tab === 'wrapped' && <WrappedSettings />}
 
       {/* ── NOTIFICATIONS TAB ── */}
       {tab === 'notifications' && (
