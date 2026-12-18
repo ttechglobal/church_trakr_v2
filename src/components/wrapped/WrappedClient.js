@@ -23,7 +23,7 @@ function crossPattern(color) {
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`
 }
 
-const MONTH_LETTERS = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D']
+const MONTH_LABELS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
 const CSS = `
 @keyframes wr-rise  { from { opacity:0; transform:translateY(22px) } to { opacity:1; transform:none } }
@@ -142,15 +142,16 @@ function StreakDots({ n, t }) {
   )
 }
 
-function MonthBars({ data, t, height = 110, barW = 16, gap = 8, delay = 500, letters = true, animate = true }) {
+function MonthBars({ data, t, height = 110, barW = 16, gap = 8, delay = 500, letters = true, animate = true, labelSize = 10 }) {
   const max = Math.max(1, ...data)
   const best = data.indexOf(Math.max(...data))
+  const col = barW + gap   // each column is wide enough for a 3-letter month
   return (
-    <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'center', gap, height: height + (letters ? 22 : 0), margin: '4px auto 18px' }} aria-hidden>
+    <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'center', height: height + (letters ? 24 : 0), margin: '4px auto 18px' }} aria-hidden>
       {data.map((v, i) => (
-        <div key={i} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', height: '100%' }}>
+        <div key={i} style={{ width: col, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', height: '100%' }}>
           <div className={animate ? 'wr-grow' : undefined} style={{ '--d': `${delay + i * 70}ms`, width: barW, height: Math.max(4, (v / max) * height), borderRadius: 5, background: i === best ? '#c9a84c' : t.dark ? 'rgba(247,245,240,0.35)' : 'rgba(26,58,42,0.3)' }} />
-          {letters && <span style={{ fontSize: 11, marginTop: 6, color: t.sub, fontWeight: i === best ? 700 : 400 }}>{MONTH_LETTERS[i]}</span>}
+          {letters && <span style={{ fontSize: labelSize, marginTop: 6, color: t.sub, fontWeight: i === best ? 700 : 400, whiteSpace: 'nowrap' }}>{MONTH_LABELS[i]}</span>}
         </div>
       ))}
     </div>
@@ -351,7 +352,7 @@ export default function WrappedClient({ slug, churchName, year }) {
         <div className="wr-rule" aria-hidden style={{ '--d': '300ms', width: 40, height: 2, background: t.dark ? '#c9a84c' : t.accent, margin: '0 auto 16px', borderRadius: 1 }} />
 
         {cur.visual === 'streak' && <StreakDots n={w.longestStreak} t={t} />}
-        {cur.visual === 'months' && <MonthBars data={w.byMonth} t={t} />}
+        {cur.visual === 'months' && <MonthBars data={w.byMonth} t={t} barW={14} gap={10} />}
 
         <p className="wr-in" style={{ '--d': cur.visual ? '1100ms' : '650ms', fontSize: 16, lineHeight: 1.55, color: t.sub, margin: 0 }}>{cur.sub}</p>
 
@@ -391,7 +392,7 @@ export default function WrappedClient({ slug, churchName, year }) {
             <div style={{ fontSize: 15, lineHeight: 1.45, marginTop: 18, opacity: 0.85 }}>{w.persona.blurb}</div>
           </div>
 
-          {!w.welcome && <MonthBars data={w.byMonth} t={DARK} height={90} barW={22} gap={10} animate={false} />}
+          {!w.welcome && <MonthBars data={w.byMonth} t={DARK} height={90} barW={22} gap={10} animate={false} labelSize={13} />}
 
           <div style={{ display: 'grid', gap: 14 }}>
             {cardStats(w).map(([n, label]) => (
