@@ -1,69 +1,40 @@
 /**
- * POST /api/notifications/subscribe
- * Saves a Web Push subscription for the current user's church.
- * Subscription is stored in churches.push_subscriptions (jsonb array).
+ * POST   /api/notifications/subscribe  — register (or refresh) this device for push.
+ * DELETE /api/notifications/subscribe  — remove this device (permission revoked / opted out).
  *
- * DELETE /api/notifications/subscribe
- * Removes a push subscription (on permission revoke / logout).
+ * Devices live in `push_subscriptions` (one row per endpoint). The scheduled sender is the
+ * `send-notifications` Supabase Edge Function.
  */
-import { createAdminClient } from '@/lib/supabase/admin'
-import { createClient }      from '@/lib/supabase/server'
-import { NextResponse }      from 'next/server'
+import { NextResponse } from 'next/server'
+import { withAuth }     from '@/lib/apiAuth'
 
-async function getChurchId(admin, userId) {
-  const { data } = await admin
-    .from('churches').select('id, push_subscriptions').eq('admin_user_id', userId).single()
-  return data
-}
-
-export async function POST(request) {
-  try {
-    const supabase = await createClient()
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-
-    const subscription = await request.json()
-    if (!subscription?.endpoint) {
-      return NextResponse.json({ error: 'Invalid subscription' }, { status: 400 })
-    }
-
-    const admin  = createAdminClient()
-    const church = await getChurchId(admin, user.id)
-    if (!church) return NextResponse.json({ error: 'Not found' }, { status: 404 })
-
-    // Add to subscriptions array, deduplicating by endpoint
-    const existing = church.push_subscriptions ?? []
-    const filtered = existing.filter(s => s.endpoint !== subscription.endpoint)
-    const updated  = [...filtered, { ...subscription, userId: user.id, savedAt: new Date().toISOString() }]
-
-    await admin.from('churches')
-      .update({ push_subscriptions: updated })
-      .eq('id', church.id)
-
-    return NextResponse.json({ success: true })
-  } catch (err) {
-    console.error('[POST /api/notifications/subscribe]', err)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+export const POST = withAuth(async (request, { user, church, admin }) => {
+  const sub = await request.json().catch(() => null)
+  const endpoint = sub?.endpoint, p256dh = sub?.keys?.p256dh, auth = sub?.keys?.auth
+  if (typeof endpoint !== 'string' || !endpoint.startsWith('https://') || endpoint.length > 2000 || !p256dh || !auth) {
+    return NextResponse.json({ error: 'Invalid subscription' }, { status: 400 })
   }
-}
 
-export async function DELETE(request) {
-  try {
-    const supabase = await createClient()
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  // A device belongs to whoever registered it last (shared phone, switched account).
+  const { error } = await admin.from('push_subscriptions').upsert({
+    church_id:    church.id,
+    user_id:      user.id,
+    endpoint, p256dh, auth,
+    user_agent:   (request.headers.get('user-agent') ?? '').slice(0, 300),
+    last_seen_at: new Date().toISOString(),
+  }, { onConflict: 'endpoint' })
+  if (error) throw error
 
-    const { endpoint } = await request.json().catch(() => ({}))
-    const admin  = createAdminClient()
-    const church = await getChurchId(admin, user.id)
-    if (!church) return NextResponse.json({ success: true })
+  return NextResponse.json({ success: true })
+})
 
-    const updated = (church.push_subscriptions ?? []).filter(s => s.endpoint !== endpoint)
-    await admin.from('churches').update({ push_subscriptions: updated }).eq('id', church.id)
+export const DELETE = withAuth(async (request, { church, admin }) => {
+  const { endpoint } = await request.json().catch(() => ({}))
+  if (typeof endpoint !== 'string') return NextResponse.json({ error: 'endpoint required' }, { status: 400 })
 
-    return NextResponse.json({ success: true })
-  } catch (err) {
-    console.error('[DELETE /api/notifications/subscribe]', err)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
-  }
-}
+  const { error } = await admin.from('push_subscriptions')
+    .delete().eq('church_id', church.id).eq('endpoint', endpoint)
+  if (error) throw error
+
+  return NextResponse.json({ success: true })
+})

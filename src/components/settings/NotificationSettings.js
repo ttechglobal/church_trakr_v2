@@ -3,71 +3,96 @@
 import { useState, useEffect } from 'react'
 import { usePWA } from '@/hooks/usePWA'
 import { useNotificationPrefs } from '@/hooks/useNotifications'
+import { ensurePushSubscription, syncTimezone, removePushSubscription, pushSupported, isPushOptedOut } from '@/lib/push'
 import { Bell, BellOff, Smartphone, CheckCircle2 } from 'lucide-react'
 import { useToast } from '@/components/ui/Toast'
 
 const NOTIFICATION_TYPES = [
   {
-    key:     'sundayMorning',
-    label:   'Sunday morning reminder',
-    desc:    '9:00 AM — reminder to take attendance before service',
+    key:   'sundayMorning',
+    label: 'Sunday morning reminder',
+    desc:  '9:00 AM — take attendance (only if it hasn\'t been taken yet)',
   },
   {
-    key:     'sundayAfternoon',
-    label:   'Sunday afternoon nudge',
-    desc:    '1:00 PM — reminder if attendance hasn\'t been marked yet',
+    key:   'sundayAfternoon',
+    label: 'Sunday afternoon nudge',
+    desc:  '1:00 PM — attendance still not marked for today',
   },
   {
-    key:     'attendanceAlert',
-    label:   'Attendance submitted alert',
-    desc:    'Notifies you when a team member submits attendance',
+    key:   'sundayFollowUp',
+    label: 'After-service follow-up',
+    desc:  '2:00 PM — people who missed church today and haven\'t been reached',
   },
   {
-    key:     'mondayFollowUp',
-    label:   'Monday follow-up reminder',
-    desc:    '9:00 AM Monday — shows how many absentees need follow-up',
-  },
-  {
-    key:     'wednesdayFollowUp',
-    label:   'Wednesday midweek reminder',
-    desc:    'Only sent if there are still pending follow-ups',
+    key:   'dailyFollowUp',
+    label: 'Daily follow-up reminder',
+    desc:  '3:00 PM, Monday–Saturday — as long as follow-ups are still pending',
   },
 ]
 
 export default function NotificationSettings() {
   const { toast } = useToast()
-  const { permission, requestPermission, swReady, installPrompt, promptInstall, isInstalled } = usePWA()
+  const { permission, requestPermission, installPrompt, promptInstall, isInstalled } = usePWA()
   const { prefs, toggle, loaded } = useNotificationPrefs()
   const [requesting, setRequesting] = useState(false)
   const [justEnabled, setJustEnabled] = useState(false)
+  const [testing, setTesting] = useState(false)
+  const [optedOut, setOptedOut] = useState(() => isPushOptedOut())
 
   async function handleEnable() {
     setRequesting(true)
     try {
-      // Request permission directly — does not require SW to be ready
-      // SW is only needed for push notifications (server-side), not local notifications
-      if (!('Notification' in window)) {
-        toast('Your browser does not support notifications.', { type: 'error' })
+      if (!pushSupported()) {
+        toast('This browser does not support push notifications. On iPhone, add the app to your Home Screen first.', { type: 'error' })
         return
       }
-      let result
-      if (swReady) {
-        // Full flow: permission + push subscription
-        result = await requestPermission()
-      } else {
-        // Fallback: permission only (local notifications will still work)
-        result = await Notification.requestPermission()
-        result = result === 'granted'
+      const result = await requestPermission()
+      if (result !== 'granted') return
+      const sub = await ensurePushSubscription({ force: true })
+      if (!sub) {
+        toast('Notifications are allowed, but this device could not be registered. Please try again.', { type: 'error' })
+        return
       }
-      if (result) setJustEnabled(true)
+      syncTimezone()
+      setOptedOut(false)
+      setJustEnabled(true)
     } finally {
       setRequesting(false)
     }
   }
 
+  async function handleDisable() {
+    await removePushSubscription()
+    setOptedOut(true)
+    setJustEnabled(false)
+    toast('Reminders turned off on this device.', { type: 'success' })
+  }
+
+  async function handleTest() {
+    setTesting(true)
+    try {
+      const res  = await fetch('/api/notifications/test', { method: 'POST' })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) toast(data.error || 'Test failed.', { type: 'error' })
+      else if (!data.devices) toast('No device is registered yet. Turn notifications off and on again.', { type: 'error' })
+      else if (!data.sent) toast('Could not deliver to your device. Turn notifications off and on again.', { type: 'error' })
+      else toast('Test sent — it should arrive in a few seconds.', { type: 'success' })
+    } catch {
+      toast('Test failed. Check your connection.', { type: 'error' })
+    } finally {
+      setTesting(false)
+    }
+  }
+
+  async function handleToggle(key) {
+    const ok = await toggle(key)
+    if (!ok) toast('Could not save that change. Please try again.', { type: 'error' })
+  }
+
   if (!loaded) return null
 
   const isGranted  = permission === 'granted'
+  const active     = isGranted && !optedOut
   const isDenied   = permission === 'denied'
 
   return (
@@ -104,36 +129,36 @@ export default function NotificationSettings() {
 
       {/* Notification permission card */}
       <div style={{ background: '#fff', border: '1px solid rgba(26,58,42,0.08)', borderRadius: 16, padding: '1.125rem 1.25rem', boxShadow: '0 1px 4px rgba(0,0,0,0.04)' }}>
-        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, marginBottom: isGranted ? 0 : '1rem' }}>
+        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, marginBottom: active ? 0 : '1rem' }}>
           <div style={{
             width: 40, height: 40, borderRadius: 11, flexShrink: 0,
-            background: isGranted ? 'rgba(22,163,74,0.1)' : isDenied ? 'rgba(220,38,38,0.08)' : 'rgba(26,58,42,0.07)',
+            background: active ? 'rgba(22,163,74,0.1)' : isDenied ? 'rgba(220,38,38,0.08)' : 'rgba(26,58,42,0.07)',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
           }}>
-            {isGranted
+            {active
               ? <Bell size={18} color="#16a34a" strokeWidth={1.75} />
               : <BellOff size={18} color={isDenied ? '#dc2626' : '#5b7062'} strokeWidth={1.75} />
             }
           </div>
           <div style={{ flex: 1 }}>
             <p style={{ fontSize: 15, fontWeight: 700, color: '#1a3a2a', margin: '0 0 3px' }}>
-              {isGranted ? 'Notifications enabled' : isDenied ? 'Notifications blocked' : 'Enable notifications'}
+              {active ? 'Notifications enabled' : isDenied ? 'Notifications blocked' : 'Enable notifications'}
             </p>
             <p style={{ fontSize: 13, color: '#5b7062', margin: 0, lineHeight: 1.4 }}>
-              {isGranted
-                ? 'You\'ll receive reminders on this device'
+              {active
+                ? 'You\'ll get reminders on this device, even when the app is closed'
                 : isDenied
                   ? 'Go to browser settings to allow notifications for this site'
                   : 'Get reminders to take attendance and follow up on Sunday absentees'
               }
             </p>
           </div>
-          {isGranted && (
+          {active && (
             <CheckCircle2 size={18} color="#16a34a" strokeWidth={2} style={{ flexShrink: 0 }} />
           )}
         </div>
 
-        {!isGranted && !isDenied && (
+        {!active && !isDenied && (
           <button onClick={handleEnable} disabled={requesting}
             style={{
               width: '100%', height: 44, borderRadius: 11, border: 'none',
@@ -146,6 +171,19 @@ export default function NotificationSettings() {
           </button>
         )}
 
+        {active && (
+          <div style={{ display: 'flex', gap: 8, marginTop: '1rem' }}>
+            <button onClick={handleTest} disabled={testing}
+              style={{ flex: 1, height: 40, borderRadius: 10, border: 'none', background: '#1a3a2a', color: '#e8d5a0', fontSize: 13, fontWeight: 700, cursor: testing ? 'wait' : 'pointer' }}>
+              {testing ? 'Sending…' : 'Send test notification'}
+            </button>
+            <button onClick={handleDisable}
+              style={{ height: 40, padding: '0 1rem', borderRadius: 10, border: '1px solid rgba(26,58,42,0.15)', background: '#fff', color: '#5b7062', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
+              Turn off
+            </button>
+          </div>
+        )}
+
         {justEnabled && (
           <p style={{ fontSize: 13, color: '#16a34a', fontWeight: 600, marginTop: 10, textAlign: 'center' }}>
             ✓ Notifications enabled on this device
@@ -154,7 +192,7 @@ export default function NotificationSettings() {
       </div>
 
       {/* Per-type toggles — only show when granted */}
-      {isGranted && (
+      {active && (
         <div style={{ background: '#fff', border: '1px solid rgba(26,58,42,0.08)', borderRadius: 16, padding: '1.125rem 1.25rem', boxShadow: '0 1px 4px rgba(0,0,0,0.04)' }}>
           <h3 style={{ fontFamily: 'var(--font-playfair),Georgia,serif', fontSize: 16, fontWeight: 700, color: '#1a3a2a', margin: '0 0 1rem', letterSpacing: '-0.02em' }}>
             Notification types
@@ -171,7 +209,7 @@ export default function NotificationSettings() {
                   <p style={{ fontSize: 12, color: '#5b7062', margin: 0, lineHeight: 1.4 }}>{n.desc}</p>
                 </div>
                 {/* Toggle switch */}
-                <button onClick={() => toggle(n.key)} style={{
+                <button onClick={() => handleToggle(n.key)} role="switch" aria-checked={!!prefs[n.key]} aria-label={n.label} style={{
                   width: 44, height: 26, borderRadius: 13, border: 'none',
                   background: prefs[n.key] ? '#1a3a2a' : '#d1d5db',
                   cursor: 'pointer', padding: 3, flexShrink: 0,

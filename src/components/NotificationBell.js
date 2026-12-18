@@ -52,23 +52,61 @@ export function useInAppNotifications() {
 }
 
 export default function NotificationBell({ pendingFollowUps = 0 }) {
-  const { notifications, unreadCount, add, markRead, markAllRead } = useInAppNotifications()
+  const { notifications, unreadCount, markRead, markAllRead } = useInAppNotifications()
   const [open,    setOpen]    = useState(false)
-  const [seeded,  setSeeded]  = useState(false)
   const [mounted, setMounted] = useState(false)
 
   // All hooks must be declared before any early return
   useEffect(() => { setMounted(true) }, [])
 
+  // Reminders (attendance / follow-up) are created on the server by the scheduled Supabase job and
+  // arrive here as inbox items, so the bell matches the push notifications the user received.
+  const syncServerInbox = useCallback(async () => {
+    try {
+      const res = await fetch('/api/notifications', { cache: 'no-store' })
+      if (!res.ok) return
+      const { notifications: remote } = await res.json()
+      if (!remote?.length) return
+
+      const stored = getStoredNotifications()
+      const byId   = new Map(stored.map(n => [n.id, n]))
+      let changed  = false
+
+      for (const r of remote) {
+        const id = `srv_${r.id}`
+        const existing = byId.get(id)
+        if (!existing) {
+          byId.set(id, { id, type: r.kind?.includes('followup') ? 'followup' : 'attendance', message: r.title, href: r.url || '/dashboard', read: !!r.read_at, createdAt: r.created_at })
+          changed = true
+        } else if (r.read_at && !existing.read) {
+          byId.set(id, { ...existing, read: true })   // read on another device
+          changed = true
+        }
+      }
+      if (!changed) return
+      const merged = [...byId.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, MAX_NOTIFICATIONS)
+      saveNotifications(merged)
+      window.dispatchEvent(new Event('ct_notification_added'))
+    } catch {}
+  }, [])
+
   useEffect(() => {
-    if (!mounted || seeded || pendingFollowUps === 0) return
-    setSeeded(true)
-    const existing = getStoredNotifications()
-    const recent = existing.find(n => n.type === 'followup' && Date.now() - new Date(n.createdAt).getTime() < 86400000)
-    if (!recent) {
-      add('followup', `${pendingFollowUps} member${pendingFollowUps !== 1 ? 's' : ''} from last Sunday still need${pendingFollowUps === 1 ? 's' : ''} follow-up`, '/absentees')
-    }
-  }, [pendingFollowUps, seeded, add, mounted])
+    syncServerInbox()
+    const t = setInterval(syncServerInbox, 300000)
+    window.addEventListener('focus', syncServerInbox)
+    return () => { clearInterval(t); window.removeEventListener('focus', syncServerInbox) }
+  }, [syncServerInbox])
+
+  // Mirror read state back to the server so it follows the user across devices.
+  const markServerRead = useCallback((ids) => {
+    const srv = ids.filter(i => i.startsWith('srv_')).map(i => i.slice(4))
+    if (!srv.length) return
+    fetch('/api/notifications', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: srv }) }).catch(() => {})
+  }, [])
+  const markAllReadEverywhere = useCallback(() => {
+    markAllRead()
+    fetch('/api/notifications', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ all: true }) }).catch(() => {})
+  }, [markAllRead])
 
   const checkAdminNotifications = useCallback(async () => {
     try {
@@ -100,7 +138,6 @@ export default function NotificationBell({ pendingFollowUps = 0 }) {
         current = [notif, ...current].slice(0, MAX_NOTIFICATIONS)
       }
       saveNotifications(current)
-      setNotifications(current)
       window.dispatchEvent(new Event('ct_notification_added'))
 
       if (typeof window !== 'undefined' && Notification.permission === 'granted' && newOnes.length > 0) {
@@ -169,7 +206,7 @@ export default function NotificationBell({ pendingFollowUps = 0 }) {
                 {unreadCount > 0 && <span style={{ fontSize: 11, fontWeight: 700, background: '#dc2626', color: '#fff', borderRadius: 10, padding: '1px 7px' }}>{unreadCount}</span>}
               </div>
               <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                {unreadCount > 0 && <button onClick={markAllRead} style={{ fontSize: 11, color: '#4a8a65', fontWeight: 600, background: 'none', border: 'none', cursor: 'pointer' }}>Mark all read</button>}
+                {unreadCount > 0 && <button onClick={markAllReadEverywhere} style={{ fontSize: 11, color: '#4a8a65', fontWeight: 600, background: 'none', border: 'none', cursor: 'pointer' }}>Mark all read</button>}
                 <button onClick={() => setOpen(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#5b7062', padding: 2, display: 'flex' }}><X size={14} /></button>
               </div>
             </div>
@@ -181,7 +218,7 @@ export default function NotificationBell({ pendingFollowUps = 0 }) {
                 </div>
               ) : (
                 notifications.map(n => (
-                  <Link key={n.id} href={n.href ?? '/dashboard'} onClick={() => { markRead(n.id); setOpen(false) }}
+                  <Link key={n.id} href={n.href ?? '/dashboard'} onClick={() => { markRead(n.id); markServerRead([n.id]); setOpen(false) }}
                     style={{ display: 'flex', gap: 12, padding: '12px 16px', borderBottom: '1px solid rgba(26,58,42,0.06)', background: n.read ? 'transparent' : 'rgba(26,58,42,0.03)', textDecoration: 'none' }}>
                     <div style={{ width: 28, height: 28, borderRadius: 8, background: 'rgba(26,58,42,0.06)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: 1 }}>
                       {iconForType[n.type] ?? <Bell size={14} style={{ color: '#5b7062' }} />}

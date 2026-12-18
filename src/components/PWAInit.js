@@ -2,24 +2,21 @@
 
 import { useEffect } from 'react'
 import { usePWA } from '@/hooks/usePWA'
-import { scheduleLocalNotifications } from '@/hooks/useNotifications'
+import { ensurePushSubscription, syncTimezone } from '@/lib/push'
 
 /**
- * Drop this into the app layout.
- * Silently registers the service worker and schedules notifications.
- * No UI — purely functional.
+ * Drop this into the app layout. No UI.
+ * Registers the service worker (via usePWA) and, if the user has allowed notifications, keeps
+ * this device's push subscription registered with the server and the church timezone current.
+ * The reminders themselves are sent by Supabase — nothing is scheduled in the browser.
  */
-export default function PWAInit({ pendingFollowUps = 0 }) {
+export default function PWAInit() {
   const { swReady, permission } = usePWA()
 
   useEffect(() => {
     if (!swReady || permission !== 'granted') return
-    try {
-      const raw   = localStorage.getItem('ct_notification_prefs')
-      const prefs = raw ? JSON.parse(raw) : {}
-      scheduleLocalNotifications(prefs, pendingFollowUps)
-    } catch {}
-  }, [swReady, permission, pendingFollowUps])
+    ensurePushSubscription().then(sub => { if (sub) syncTimezone() })
+  }, [swReady, permission])
 
   return null
 }

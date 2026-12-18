@@ -89,6 +89,7 @@ self.addEventListener('push', event => {
       icon:    '/icons/icon-192.png',
       badge:   '/icons/icon-192.png',
       tag:     data.tag || 'churchtrakr',
+      renotify: true,   // a new reminder with the same tag must still alert, not silently replace yesterday's
       data:    { url: data.url || '/dashboard' },
       actions: data.actions || [],
       vibrate: [200, 100, 200],

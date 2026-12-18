@@ -77,7 +77,7 @@ export default async function AppLayout({ children }) {
 
   return (
     <AppShell church={church} user={user} pendingFollowUps={pendingFollowUps}>
-      <PWAInit pendingFollowUps={pendingFollowUps} />
+      <PWAInit />
       <SyncStatus />
       <FollowUpBanner pendingCount={pendingFollowUps} />
       <PWAPromptLoader />
