@@ -10,15 +10,17 @@ import { useConfirm } from '@/components/ui/Confirm'
 import {
   User, Bell, ShieldAlert, Link2,
   Smartphone, CheckCircle, ChevronRight,
-  CreditCard,
+  CreditCard, Award,
 } from 'lucide-react'
 
+const WrappedSettings = dynamic(() => import('./WrappedSettings'), { ssr: false })
 const NotificationSettings = dynamic(() => import('./NotificationSettings'), { ssr: false })
 
 // ── Tabs — templates and sender ID moved to Messaging Hub ─────────────────────
 const TABS = [
   { id: 'profile',       label: 'Profile',       Icon: User       },
   { id: 'church',        label: 'Church Link',   Icon: Link2      },
+  { id: 'wrapped',       label: 'Wrapped',       Icon: Award      },
   { id: 'notifications', label: 'Notifications', Icon: Bell       },
   { id: 'account',       label: 'Account',       Icon: ShieldAlert },
 ]
@@ -26,6 +28,12 @@ const TABS = [
 export default function SettingsClient({ church: initialChurch, user }) {
   const router = useRouter()
   const [tab, setTab]       = useState('profile')
+
+  // Deep link, e.g. /profile?tab=wrapped (used by the dashboard Wrapped banner)
+  useEffect(() => {
+    const t = new URLSearchParams(window.location.search).get('tab')
+    if (t && TABS.some(x => x.id === t)) setTab(t)
+  }, [])
   const [church, setChurch] = useState(initialChurch)
 
   // ── Profile ────────────────────────────────────────────────────────────────
@@ -190,6 +198,8 @@ export default function SettingsClient({ church: initialChurch, user }) {
 
       {/* ── CHURCH LINK TAB ── */}
       {tab === 'church' && <ChurchLinkTab />}
+
+      {tab === 'wrapped' && <WrappedSettings />}
 
       {/* ── NOTIFICATIONS TAB ── */}
       {tab === 'notifications' && (

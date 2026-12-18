@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import { getGreeting, getAv, toWhatsAppNumber } from '@/lib/utils'
 import Modal from '@/components/ui/Modal'
+import WrappedBanner from '@/components/wrapped/WrappedBanner'
 
 // Inline WhatsApp icon — no external dependency
 function WAIcon({ size = 13 }) {
@@ -338,6 +339,8 @@ export default function DashboardClient({
                 </div>
               </Link>
             </div>
+
+            <WrappedBanner churchName={church.name} />
 
             {/* Follow-up Needed + Needs Attention — side by side on desktop */}
             <div className="db-fu-attn-row" style={{ marginBottom: '1.75rem' }}>
