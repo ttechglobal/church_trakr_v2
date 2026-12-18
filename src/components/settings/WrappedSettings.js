@@ -40,16 +40,18 @@ export default function WrappedSettings() {
   return (
     <div className="space-y-4 animate-fade-in">
       <div className="card space-y-3">
-        <h2 className="font-display text-lg font-semibold text-forest">{year} Church Wrapped</h2>
+        <h2 className="font-display text-lg font-semibold text-forest">{year} Wrapped</h2>
         <p className="text-sm text-mist">
           One link for your whole church. Members type their phone number (or name plus the last 4 digits of their number)
           and see their own year, then download a card to share. Nobody can browse other people's attendance.
         </p>
-        <label className="flex items-center justify-between gap-3 text-sm font-medium text-forest">
-          Link is {data.enabled ? 'on' : 'off'}
-          <input type="checkbox" role="switch" checked={data.enabled} disabled={busy}
-            onChange={e => patch({ enabled: e.target.checked })} style={{ width: 22, height: 22 }} />
-        </label>
+        <div className="flex items-center justify-between gap-3">
+          <span className={data.enabled ? 'badge badge-green' : 'badge badge-muted'}>{data.enabled ? 'Link is on' : 'Link is off'}</span>
+          <button className={data.enabled ? 'btn btn-outline btn-sm' : 'btn btn-primary btn-sm'} disabled={busy}
+            onClick={() => patch({ enabled: !data.enabled })}>
+            {data.enabled ? 'Turn off' : 'Turn on'}
+          </button>
+        </div>
 
         {data.slug && (
           <div className="space-y-2">

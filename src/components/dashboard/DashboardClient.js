@@ -280,8 +280,6 @@ export default function DashboardClient({
           {/* Content area */}
           <div style={{ padding: '1.375rem 1rem 2rem' }}>
 
-            <WrappedBanner churchName={church.name} />
-
             {/* Desktop stat cards */}
             <div className="db-stat-desktop" style={{ gridTemplateColumns: 'repeat(3,1fr)', gap: 14, marginBottom: '1.75rem' }}>
               {[
@@ -341,6 +339,8 @@ export default function DashboardClient({
                 </div>
               </Link>
             </div>
+
+            <WrappedBanner churchName={church.name} />
 
             {/* Follow-up Needed + Needs Attention — side by side on desktop */}
             <div className="db-fu-attn-row" style={{ marginBottom: '1.75rem' }}>

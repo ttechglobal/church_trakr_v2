@@ -3,10 +3,26 @@
 import { useState, useRef, useCallback } from 'react'
 import { Download, ChevronRight, ChevronLeft } from 'lucide-react'
 
-const BG = [
-  ['#1a3a2a', '#2d5a42'], ['#3d2a5a', '#6b4a9a'], ['#7a3b12', '#c9792a'],
-  ['#0f3a4a', '#1f7a8c'], ['#5a1f3a', '#a83a6a'], ['#1a3a2a', '#c9a84c'],
-]
+// Brand palette only. Slides alternate dark / light for rhythm; the last slide is always dark.
+const DARK  = { bg: '#1a3a2a', fg: '#f7f5f0', kicker: '#c9a84c', sub: 'rgba(247,245,240,0.78)', dots: true }
+const MID   = { bg: '#2d5a42', fg: '#f7f5f0', kicker: '#e8d5a0', sub: 'rgba(247,245,240,0.82)', dots: true }
+const LIGHT = { bg: '#f7f5f0', fg: '#1a3a2a', kicker: '#7a5c12', sub: '#5b7062', dots: false }
+const PALETTE = [DARK, LIGHT, MID, LIGHT, DARK, MID]
+
+const DOTS = {
+  backgroundImage: 'radial-gradient(circle at 1px 1px, rgba(255,255,255,0.06) 1px, transparent 0)',
+  backgroundSize: '24px 24px',
+}
+
+function Mark({ size = 48 }) {
+  return (
+    <div style={{ width: size, height: size, borderRadius: size / 3, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(201,168,76,0.15)', border: '1px solid rgba(201,168,76,0.3)' }}>
+      <svg width={size / 2} height={size / 2} viewBox="0 0 24 24" fill="none" aria-hidden>
+        <path d="M12 3v18M3 12h18" stroke="#c9a84c" strokeWidth="2" strokeLinecap="round" />
+      </svg>
+    </div>
+  )
+}
 
 function fmtDate(d) {
   if (!d) return ''
@@ -59,8 +75,8 @@ export default function WrappedClient({ slug, churchName, year }) {
   const [saving, setSaving] = useState(false)
   const cardRef = useRef(null)
 
-  const digits   = query.replace(/\D/g, '')
-  const isPhone  = digits.length >= 10 && digits.length >= query.replace(/\s/g, '').length - 1
+  const digits    = query.replace(/\D/g, '')
+  const isPhone   = digits.length >= 10 && digits.length >= query.replace(/\s/g, '').length - 1
   const needLast4 = query.trim().length > 0 && !isPhone
 
   async function lookup(e) {
@@ -83,7 +99,7 @@ export default function WrappedClient({ slug, churchName, year }) {
     setSaving(true)
     try {
       const html2canvas = (await import('html2canvas')).default
-      const canvas = await html2canvas(cardRef.current, { scale: 2, backgroundColor: null, useCORS: true })
+      const canvas = await html2canvas(cardRef.current, { scale: 2, backgroundColor: '#1a3a2a', useCORS: true })
       const a = document.createElement('a')
       a.download = `${w.firstName}-${year}-church-wrapped.png`
       a.href = canvas.toDataURL('image/png')
@@ -91,49 +107,66 @@ export default function WrappedClient({ slug, churchName, year }) {
     } finally { setSaving(false) }
   }, [w, year])
 
+  // ── Shared forest shell (same look as the login screen) ──
+  const Shell = ({ children }) => (
+    <main className="min-h-dvh bg-forest flex flex-col" style={{ position: 'relative' }}>
+      <div aria-hidden style={{ position: 'fixed', inset: 0, pointerEvents: 'none', opacity: 1, ...DOTS }} />
+      <div className="relative z-10 flex-1 flex flex-col items-center justify-center px-4 py-12">
+        <div className="mb-8 flex flex-col items-center gap-3">
+          <Mark />
+          <span className="text-gold font-display text-2xl font-semibold" style={{ letterSpacing: '-0.02em' }}>ChurchTrakr</span>
+        </div>
+        {children}
+      </div>
+    </main>
+  )
+
   // ── Inactive link ──
   if (!churchName) {
     return (
-      <main style={shell}>
-        <div style={{ textAlign: 'center', maxWidth: 360 }}>
-          <h1 className="font-display" style={{ fontSize: 28 }}>This link isn't active</h1>
-          <p style={{ opacity: .75, marginTop: 8 }}>Ask your church to check the Wrapped link.</p>
+      <Shell>
+        <div className="w-full max-w-sm rounded-3xl p-8 text-center" style={{ background: 'rgba(247,245,240,0.97)', boxShadow: '0 24px 80px rgba(0,0,0,0.4)' }}>
+          <h1 className="font-display text-2xl font-semibold text-forest">This link isn't active</h1>
+          <p className="text-sm text-forest-muted mt-2">Ask your church to check the Wrapped link.</p>
         </div>
-      </main>
+      </Shell>
     )
   }
 
   // ── Lookup form ──
   if (!w) {
     return (
-      <main style={shell}>
-        <form onSubmit={lookup} style={{ width: '100%', maxWidth: 380 }}>
-          <p style={{ letterSpacing: '.18em', fontSize: 12, textTransform: 'uppercase', color: '#e8d5a0' }}>{churchName}</p>
-          <h1 className="font-display" style={{ fontSize: 40, lineHeight: 1.1, margin: '8px 0 6px' }}>Your {year} Wrapped</h1>
-          <p style={{ opacity: .8, marginBottom: 24 }}>See your year in church. Enter your phone number, or your name and the last 4 digits of your number.</p>
+      <Shell>
+        <form onSubmit={lookup} className="w-full max-w-sm rounded-3xl p-8 space-y-4"
+          style={{ background: 'rgba(247,245,240,0.97)', boxShadow: '0 24px 80px rgba(0,0,0,0.4)' }}>
+          <div>
+            <p className="text-xs font-semibold uppercase" style={{ letterSpacing: '0.08em', color: '#7a5c12' }}>{churchName}</p>
+            <h1 className="font-display text-2xl font-semibold text-forest mt-1">Your {year} Wrapped</h1>
+            <p className="text-sm text-forest-muted mt-1">See your year in church. Enter your phone number, or your name and the last 4 digits of your number.</p>
+          </div>
 
-          <label htmlFor="wq" className="sr-only" style={srOnly}>Phone number or name</label>
-          <input id="wq" className="input" placeholder="Phone number or full name" value={query}
-            onChange={e => { setQuery(e.target.value); setError('') }} autoComplete="off" required />
+          <div>
+            <label htmlFor="wq" className="input-label">Phone number or full name</label>
+            <input id="wq" className="input" placeholder="0803 123 4567" value={query}
+              onChange={e => { setQuery(e.target.value); setError('') }} autoComplete="off" required />
+          </div>
 
           {needLast4 && (
-            <>
-              <label htmlFor="wl" style={srOnly}>Last 4 digits of your phone number</label>
-              <input id="wl" className="input" style={{ marginTop: 10 }} inputMode="numeric" maxLength={4}
-                placeholder="Last 4 digits of your phone number" value={last4}
+            <div>
+              <label htmlFor="wl" className="input-label">Last 4 digits of your phone number</label>
+              <input id="wl" className="input" inputMode="numeric" maxLength={4} placeholder="4567" value={last4}
                 onChange={e => { setLast4(e.target.value.replace(/\D/g, '')); setError('') }} required />
-            </>
+            </div>
           )}
 
-          {error && <p role="alert" style={{ color: '#fecaca', marginTop: 12, fontSize: 14 }}>{error}</p>}
+          {error && <p role="alert" className="text-sm" style={{ color: '#b91c1c' }}>{error}</p>}
 
-          <button className="btn btn-gold btn-lg" style={{ width: '100%', marginTop: 16 }}
-            disabled={busy || !query.trim() || (needLast4 && last4.length !== 4)}>
+          <button className="btn btn-primary btn-lg w-full" disabled={busy || !query.trim() || (needLast4 && last4.length !== 4)}>
             {busy ? 'Finding you…' : 'Show my Wrapped'}
           </button>
-          <p style={{ opacity: .55, fontSize: 12, marginTop: 14 }}>Only you can see your own wrapped. Nothing is shared unless you download it.</p>
+          <p className="text-xs text-mist text-center">Only you can see your own Wrapped.</p>
         </form>
-      </main>
+      </Shell>
     )
   }
 
@@ -141,67 +174,58 @@ export default function WrappedClient({ slug, churchName, year }) {
   const slides = buildSlides(w)
   const last   = i === slides.length - 1
   const cur    = slides[i]
-  const [c1, c2] = BG[i % BG.length]
+  const t      = last ? DARK : PALETTE[i % PALETTE.length]
+  const track  = t.dots ? 'rgba(255,255,255,0.25)' : 'rgba(26,58,42,0.15)'
+  const fill   = t.dots ? '#c9a84c' : '#1a3a2a'
 
   return (
-    <main style={{ ...shell, background: `linear-gradient(160deg, ${c1}, ${c2})`, transition: 'background .4s' }}>
+    <main style={{ minHeight: '100dvh', position: 'relative', overflow: 'hidden', background: t.bg, color: t.fg, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, transition: 'background .3s', ...(t.dots ? DOTS : {}) }}>
       <div style={{ position: 'absolute', top: 14, left: 16, right: 16, display: 'flex', gap: 4 }} aria-hidden>
-        {slides.map((_, k) => <div key={k} style={{ flex: 1, height: 3, borderRadius: 2, background: k <= i ? '#fff' : 'rgba(255,255,255,.3)' }} />)}
+        {slides.map((_, k) => <div key={k} style={{ flex: 1, height: 3, borderRadius: 2, background: k <= i ? fill : track }} />)}
       </div>
 
-      <div key={i} style={{ textAlign: 'center', maxWidth: 380, animation: 'slideUp .4s cubic-bezier(.16,1,.3,1)' }}>
-        <p style={{ letterSpacing: '.18em', fontSize: 12, textTransform: 'uppercase', color: '#e8d5a0' }}>{cur.kicker}</p>
-        <h1 className="font-display" style={{ fontSize: 'clamp(44px, 14vw, 72px)', lineHeight: 1.05, margin: '14px 0' }}>{cur.big}</h1>
-        <p style={{ fontSize: 17, opacity: .88, lineHeight: 1.5 }}>{cur.sub}</p>
+      <div key={i} className="animate-slide-up" style={{ textAlign: 'center', maxWidth: 380 }}>
+        <p style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', color: t.kicker, margin: 0 }}>{cur.kicker}</p>
+        <h1 className="font-display" style={{ fontSize: 'clamp(44px, 14vw, 72px)', fontWeight: 700, lineHeight: 1.05, letterSpacing: '-0.02em', margin: '14px 0 12px', color: t.fg }}>{cur.big}</h1>
+        <div aria-hidden style={{ width: 40, height: 2, background: '#c9a84c', margin: '0 auto 14px', borderRadius: 1 }} />
+        <p style={{ fontSize: 16, lineHeight: 1.55, color: t.sub, margin: 0 }}>{cur.sub}</p>
 
         {last && (
-          <div style={{ marginTop: 28 }}>
-            <button className="btn btn-gold btn-lg" style={{ width: '100%' }} onClick={download} disabled={saving}>
+          <div style={{ marginTop: 28, display: 'grid', gap: 8 }}>
+            <button className="btn btn-gold btn-lg w-full" onClick={download} disabled={saving}>
               <Download size={18} /> {saving ? 'Preparing…' : 'Download my card'}
             </button>
-            <button className="btn btn-ghost" style={{ color: '#fff', marginTop: 8 }} onClick={() => { setW(null); setQuery(''); setLast4('') }}>Done</button>
+            <button className="btn btn-ghost" style={{ color: t.fg }} onClick={() => { setW(null); setQuery(''); setLast4('') }}>Done</button>
           </div>
         )}
       </div>
 
-      <div style={{ position: 'absolute', bottom: 22, left: 0, right: 0, display: 'flex', justifyContent: 'center', gap: 12 }}>
-        <button aria-label="Previous" className="btn btn-ghost" style={navBtn} onClick={() => setI(Math.max(0, i - 1))} disabled={i === 0}><ChevronLeft /></button>
-        {!last && <button aria-label="Next" className="btn" style={{ ...navBtn, background: '#fff', color: '#1a3a2a' }} onClick={() => setI(i + 1)}><ChevronRight /></button>}
+      <div style={{ position: 'absolute', bottom: 22, left: 0, right: 0, display: 'flex', justifyContent: 'center', gap: 10 }}>
+        <button aria-label="Previous" className="btn btn-outline" style={{ width: 48, padding: 0, color: t.fg, borderColor: track }} onClick={() => setI(Math.max(0, i - 1))} disabled={i === 0}><ChevronLeft size={20} /></button>
+        {!last && <button aria-label="Next" className="btn btn-gold" style={{ width: 48, padding: 0 }} onClick={() => setI(i + 1)}><ChevronRight size={20} /></button>}
       </div>
-      {/* tap zones like Stories */}
       {!last && <div onClick={() => setI(i + 1)} style={{ position: 'absolute', inset: '60px 0 100px 35%' }} aria-hidden />}
       {i > 0 && !last && <div onClick={() => setI(i - 1)} style={{ position: 'absolute', inset: '60px 65% 100px 0' }} aria-hidden />}
 
-      {/* Off-screen share card (rendered at 1080x1350 by html2canvas) */}
+      {/* Off-screen share card, rendered to an image by html2canvas */}
       <div style={{ position: 'fixed', left: -9999, top: 0 }} aria-hidden>
-        <div ref={cardRef} style={{
-          width: 540, height: 675, padding: 44, boxSizing: 'border-box', color: '#fff',
-          background: 'linear-gradient(160deg,#1a3a2a,#2d5a42 60%,#c9a84c)',
-          display: 'flex', flexDirection: 'column', justifyContent: 'space-between', fontFamily: 'system-ui, sans-serif',
-        }}>
+        <div ref={cardRef} style={{ width: 540, height: 675, padding: 44, boxSizing: 'border-box', background: '#1a3a2a', color: '#f7f5f0', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', fontFamily: 'system-ui, sans-serif', ...DOTS }}>
           <div>
-            <div style={{ letterSpacing: '.2em', fontSize: 13, textTransform: 'uppercase', color: '#e8d5a0' }}>{w.churchName}</div>
-            <div style={{ fontFamily: 'Georgia, serif', fontSize: 54, lineHeight: 1.05, marginTop: 14 }}>{w.firstName}'s<br />{w.year} Wrapped</div>
+            <div style={{ fontSize: 13, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.12em', color: '#c9a84c' }}>{w.churchName}</div>
+            <div style={{ fontFamily: 'Georgia, serif', fontSize: 52, fontWeight: 700, lineHeight: 1.08, letterSpacing: '-0.02em', marginTop: 14, color: '#f7f5f0' }}>{w.firstName}'s<br />{w.year} Wrapped</div>
+            <div style={{ width: 48, height: 2, background: '#c9a84c', marginTop: 28 }} />
           </div>
-          <div style={{ display: 'grid', gap: 18 }}>
+          <div style={{ display: 'grid', gap: 20 }}>
             {cardStats(w).map(([n, label]) => (
               <div key={label} style={{ display: 'flex', alignItems: 'baseline', gap: 14 }}>
-                <span style={{ fontFamily: 'Georgia, serif', fontSize: 64, lineHeight: 1 }}>{n}</span>
-                <span style={{ fontSize: 20, opacity: .85 }}>{label}</span>
+                <span style={{ fontFamily: 'Georgia, serif', fontSize: 60, fontWeight: 700, lineHeight: 1 }}>{n}</span>
+                <span style={{ fontSize: 20, color: 'rgba(247,245,240,0.78)' }}>{label}</span>
               </div>
             ))}
           </div>
-          <div style={{ fontSize: 14, opacity: .8 }}>Made with Church Trakr</div>
+          <div style={{ fontFamily: 'Georgia, serif', fontSize: 22, fontWeight: 700, color: '#c9a84c' }}>ChurchTrakr</div>
         </div>
       </div>
     </main>
   )
 }
-
-const shell = {
-  minHeight: '100dvh', display: 'flex', alignItems: 'center', justifyContent: 'center',
-  padding: '24px', color: '#fff', position: 'relative', overflow: 'hidden',
-  background: 'linear-gradient(160deg,#1a3a2a,#2d5a42)',
-}
-const navBtn = { width: 48, height: 48, borderRadius: 24, padding: 0, color: '#fff' }
-const srOnly = { position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }

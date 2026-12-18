@@ -10,7 +10,7 @@ import { useConfirm } from '@/components/ui/Confirm'
 import {
   User, Bell, ShieldAlert, Link2,
   Smartphone, CheckCircle, ChevronRight,
-  CreditCard, Sparkles,
+  CreditCard, Award,
 } from 'lucide-react'
 
 const WrappedSettings = dynamic(() => import('./WrappedSettings'), { ssr: false })
@@ -20,7 +20,7 @@ const NotificationSettings = dynamic(() => import('./NotificationSettings'), { s
 const TABS = [
   { id: 'profile',       label: 'Profile',       Icon: User       },
   { id: 'church',        label: 'Church Link',   Icon: Link2      },
-  { id: 'wrapped',       label: 'Wrapped',       Icon: Sparkles   },
+  { id: 'wrapped',       label: 'Wrapped',       Icon: Award      },
   { id: 'notifications', label: 'Notifications', Icon: Bell       },
   { id: 'account',       label: 'Account',       Icon: ShieldAlert },
 ]

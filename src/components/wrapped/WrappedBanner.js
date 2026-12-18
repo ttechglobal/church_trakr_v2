@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { Sparkles, Copy, Share2, Check, X } from 'lucide-react'
+import { Award, Copy, Share2, Check, X, ChevronRight } from 'lucide-react'
 
 // Show from mid-November to the end of January ("wrapped season").
 function inSeason(d = new Date()) {
@@ -10,11 +10,16 @@ function inSeason(d = new Date()) {
   return (m === 10 && day >= 15) || m === 11 || m === 0
 }
 
-// The wrapped year: in January we are still wrapping up last year.
+// In January we are still wrapping up last year.
 function wrappedYear(d = new Date()) {
   return d.getMonth() === 0 ? d.getFullYear() - 1 : d.getFullYear()
 }
 
+/**
+ * Dashboard action card. Same anatomy as the "Take Attendance" / "Assign Follow-ups"
+ * cards (18px radius, 50px icon tile, Playfair title, 12px subtitle, pill on the right),
+ * in the app's gold/ivory tone.
+ */
 export default function WrappedBanner({ churchName }) {
   const [state, setState]   = useState(null)   // { enabled, slug }
   const [hidden, setHidden] = useState(true)
@@ -37,7 +42,7 @@ export default function WrappedBanner({ churchName }) {
   if (!state || hidden) return null
 
   const url = state.slug ? `${window.location.origin}/wrapped/${state.slug}` : ''
-  const message = `🎉 Your ${year} ${churchName || 'church'} Wrapped is ready! See your year in church and download your card: ${url}`
+  const message = `Your ${year} ${churchName || 'church'} Wrapped is ready! See your year in church and download your card: ${url}`
 
   async function turnOn() {
     setBusy(true); setError('')
@@ -66,53 +71,54 @@ export default function WrappedBanner({ churchName }) {
 
   function dismiss() { localStorage.setItem(dismissKey, '1'); setHidden(true) }
 
-  const btn = { display: 'inline-flex', alignItems: 'center', gap: 6, height: 38, padding: '0 14px', borderRadius: 10, fontSize: 13, fontWeight: 700, fontFamily: 'inherit', cursor: 'pointer', border: 0 }
+  const pill = { display: 'inline-flex', alignItems: 'center', gap: 5, height: 36, padding: '0 12px', borderRadius: 10, fontSize: 13, fontWeight: 700, fontFamily: 'inherit', cursor: 'pointer', border: 0, textDecoration: 'none', whiteSpace: 'nowrap' }
 
   return (
     <section aria-label={`${year} Wrapped`} style={{
-      position: 'relative', marginBottom: '1.25rem', padding: '16px 16px 14px', borderRadius: 16, color: '#fff',
-      background: 'linear-gradient(135deg,#1a3a2a 0%,#2d5a42 55%,#9a7a2a 100%)',
-      boxShadow: '0 6px 20px rgba(26,58,42,0.18)',
+      position: 'relative', marginBottom: '1.75rem', padding: '1.125rem 1.25rem',
+      display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 14,
+      background: 'linear-gradient(135deg,#fffdf6 0%,#faf3de 100%)', borderRadius: 18,
+      border: '1.5px solid rgba(201,168,76,0.30)', boxShadow: '0 2px 12px rgba(201,168,76,0.10)',
     }}>
-      {!state.enabled && (
-        <button onClick={dismiss} aria-label="Dismiss" style={{ position: 'absolute', top: 10, right: 10, background: 'none', border: 0, color: 'rgba(255,255,255,.7)', cursor: 'pointer' }}>
-          <X size={16} />
-        </button>
-      )}
-      <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
-        <div style={{ width: 38, height: 38, borderRadius: 12, background: 'rgba(255,255,255,.14)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-          <Sparkles size={18} color="#e8d5a0" />
-        </div>
-        <div style={{ flex: 1, minWidth: 0, paddingRight: state.enabled ? 0 : 18 }}>
-          <p style={{ margin: 0, fontFamily: 'var(--font-playfair),Georgia,serif', fontSize: 18, fontWeight: 700, lineHeight: 1.25 }}>
-            {state.enabled ? `Your ${year} Wrapped is live` : `Your ${year} Church Wrapped has landed`}
-          </p>
-          <p style={{ margin: '4px 0 0', fontSize: 13, opacity: .85, lineHeight: 1.4 }}>
-            {state.enabled
-              ? 'Share this link. Members enter their phone number to see their year and download a card.'
-              : 'Let your members see their year in church and download a card to share, like Spotify Wrapped.'}
-          </p>
-        </div>
+      <div style={{ width: 50, height: 50, borderRadius: 14, background: 'rgba(201,168,76,0.20)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+        <Award size={24} color="#7a5c12" strokeWidth={1.75} />
       </div>
 
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
+      <div style={{ flex: '1 1 200px', minWidth: 0, paddingRight: state.enabled ? 0 : 22 }}>
+        <p style={{ fontSize: 16, fontWeight: 700, color: '#1a3a2a', margin: '0 0 2px', fontFamily: 'var(--font-playfair),Georgia,serif' }}>
+          {state.enabled ? `${year} Wrapped is live` : `Your ${year} Wrapped is ready`}
+        </p>
+        <p style={{ fontSize: 12, color: '#5b7062', margin: 0 }}>
+          {state.enabled ? 'Share the link so members can see their year and download a card' : 'Let members see their year in church and download a card'}
+        </p>
+      </div>
+
+      <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
         {state.enabled ? (
           <>
-            <button onClick={copy} style={{ ...btn, background: '#c9a84c', color: '#1a3a2a' }}>
-              {copied ? <Check size={14} /> : <Copy size={14} />} {copied ? 'Copied!' : 'Copy link'}
+            <button onClick={copy} style={{ ...pill, background: '#c9a84c', color: '#1a3a2a' }}>
+              {copied ? <Check size={14} /> : <Copy size={14} />} {copied ? 'Copied' : 'Copy link'}
             </button>
-            <button onClick={share} style={{ ...btn, background: 'rgba(255,255,255,.16)', color: '#fff' }}>
+            <button onClick={share} style={{ ...pill, background: 'rgba(26,58,42,0.06)', border: '1px solid rgba(26,58,42,0.14)', color: '#1a3a2a' }}>
               <Share2 size={14} /> Share
             </button>
-            <Link href="/profile?tab=wrapped" style={{ ...btn, background: 'transparent', color: '#e8d5a0', textDecoration: 'none' }}>Manage</Link>
+            <Link href="/profile?tab=wrapped" aria-label="Manage Wrapped" style={{ ...pill, background: 'transparent', color: '#7a5c12', padding: '0 6px' }}>
+              Manage <ChevronRight size={14} />
+            </Link>
           </>
         ) : (
-          <button onClick={turnOn} disabled={busy} style={{ ...btn, background: '#c9a84c', color: '#1a3a2a', opacity: busy ? .7 : 1 }}>
-            {busy ? 'Turning on…' : 'Turn on & get link'}
+          <button onClick={turnOn} disabled={busy} style={{ ...pill, background: '#c9a84c', color: '#1a3a2a', opacity: busy ? 0.7 : 1 }}>
+            {busy ? 'Turning on…' : 'Get link'} {!busy && <ChevronRight size={14} />}
           </button>
         )}
       </div>
-      {error && <p role="alert" style={{ margin: '8px 0 0', fontSize: 12, color: '#fecaca' }}>{error}</p>}
+
+      {!state.enabled && (
+        <button onClick={dismiss} aria-label="Dismiss" style={{ position: 'absolute', top: 6, right: 6, width: 32, height: 32, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'none', border: 0, color: '#5b7062', cursor: 'pointer' }}>
+          <X size={14} />
+        </button>
+      )}
+      {error && <p role="alert" style={{ flexBasis: '100%', margin: 0, fontSize: 12, color: '#b91c1c' }}>{error}</p>}
     </section>
   )
 }
