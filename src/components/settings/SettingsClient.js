@@ -28,6 +28,12 @@ const TABS = [
 export default function SettingsClient({ church: initialChurch, user }) {
   const router = useRouter()
   const [tab, setTab]       = useState('profile')
+
+  // Deep link, e.g. /profile?tab=wrapped (used by the dashboard Wrapped banner)
+  useEffect(() => {
+    const t = new URLSearchParams(window.location.search).get('tab')
+    if (t && TABS.some(x => x.id === t)) setTab(t)
+  }, [])
   const [church, setChurch] = useState(initialChurch)
 
   // ── Profile ────────────────────────────────────────────────────────────────
