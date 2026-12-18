@@ -33,6 +33,10 @@ assert.equal(w.currentStreak, 0)
 assert.equal(w.welcome, false)
 assert.equal(w.topPercent, null)      // 9 < 12 attended by the others -> not top tier
 assert.equal(w.memberYears, 4)
+assert.equal(w.byMonth.length, 12)
+assert.equal(w.byMonth.reduce((a, b) => a + b, 0), 9)
+assert.equal(w.persona.key, 'anchor')   // 9/12 = 75% attendance, streak 6 < 8, no big gap
+
 const none = computeWrapped({ sessions, member: { id: 'zz', name: 'New Person' }, year: 2026, churchName: 'Test' })
-assert.equal(none.attended, 0); assert.equal(none.welcome, true)
+assert.equal(none.attended, 0); assert.equal(none.welcome, true); assert.equal(none.persona.key, 'welcomed')
 console.log('wrapped tests passed')

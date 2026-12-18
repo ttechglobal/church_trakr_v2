@@ -114,8 +114,10 @@ export function computeWrapped({ sessions, member, year, churchName, memberCreat
     ? Math.floor((Date.UTC(year, 11, 31) - new Date(memberCreatedAt).getTime()) / (365.25 * 864e5))
     : 0
 
+  const persona = pickPersona({ attended, rate, longest, comeback, topPercent, welcome })
+
   return {
-    year, churchName,
+    year, churchName, byMonth, persona,
     firstName: String(member.name ?? '').trim().split(/\s+/)[0] || 'Friend',
     attended, serviceCount: serviceDates.length, rate,
     longestStreak: longest, longestStreakEnd: longestEnd, currentStreak: current,
@@ -127,4 +129,21 @@ export function computeWrapped({ sessions, member, year, churchName, memberCreat
       biggestSunday,
     },
   }
+}
+
+/**
+ * A positive "attendance personality", like Spotify's listening personalities.
+ * Every member gets a flattering one; rankings are never used for low attenders.
+ */
+export function pickPersona({ attended, rate, longest, comeback, topPercent, welcome }) {
+  if (welcome) {
+    return attended > 0
+      ? { key: 'newcomer', title: 'The Newcomer', blurb: 'Your story with us is just beginning, and we are glad you are here.' }
+      : { key: 'welcomed', title: 'The Welcomed', blurb: 'There is always a seat for you. We would love to see you again.' }
+  }
+  if (topPercent && topPercent <= 10) return { key: 'pillar',  title: 'The Pillar',         blurb: 'When the doors open, you are already there.' }
+  if (longest >= 8)                   return { key: 'streak',  title: 'The Streak Keeper',  blurb: 'Week after week, you kept showing up.' }
+  if (comeback && comeback.gap >= 3)  return { key: 'comeback', title: 'The Comeback',      blurb: 'You were away for a season, and you came back. That matters.' }
+  if (rate >= 75)                     return { key: 'anchor',  title: 'The Anchor',         blurb: 'Steady and dependable. People notice when you are in your seat.' }
+  return                                     { key: 'faithful', title: 'The Faithful',      blurb: 'Every Sunday you came was a Sunday that counted.' }
 }
